@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cleaning Snacks</title>
+<meta name="description" content="Bite-sized cleaning tasks through the day, and one bigger one at 8pm.">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 1.5rem; font-family: system-ui, sans-serif; background: #fff; color: #0a0a0a; }
+  @media (prefers-color-scheme: dark) { body { background: #0a0a0a; color: #f4f4f4; } }
+  h1 { max-width: 32rem; margin: 1rem auto 1.5rem; font-size: 1.75rem; }
+  .snacks {
+    --ground: #FFC79B; --ink: #321800; --soft: #5E3A1C; --tile: #32180029; --fill: #6B3900; --rim: #32180066;
+    background: var(--ground); color: var(--ink); border-radius: 24px; padding: 1.5rem; margin: 0 auto; max-width: 32rem; line-height: 1.4;
+  }
+  @media (prefers-color-scheme: dark) {
+    .snacks { --ground: #3C1E01; --ink: #FEEFE3; --soft: #E3C9B3; --tile: #FEEFE329; --fill: #FFB578; --rim: #FEEFE366; }
+  }
+  .snacks p { margin: 0; }
+  .floor { display: flex; gap: 8px; }
+  .floor i { flex: 1; height: 72px; border-radius: 8px; background: var(--tile); transition: background-color 0.3s; }
+  .floor i.on { background: var(--fill); }
+  .floor i.next { box-shadow: inset 0 0 0 2px var(--rim); }
+  .snacks .tally { margin-top: 0.6rem; font-size: 0.95rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .now { min-height: 8.2rem; padding: 1.5rem 0 1rem; }
+  .where { font-size: 1rem; color: var(--soft); }
+  .snacks .task { font-size: clamp(1.8rem, 8vw, 2.5rem); font-weight: 700; line-height: 1.12; letter-spacing: -0.025em; margin-top: 0.25rem; text-wrap: balance; }
+  .buttons { display: flex; gap: 8px; }
+  button {
+    font: 600 1rem system-ui, sans-serif; min-height: 48px; padding: 0 1.1rem; border-radius: 999px; cursor: pointer;
+    background: none; color: var(--ink); border: 1px solid var(--rim); touch-action: manipulation;
+  }
+  button.done { flex: 1; background: var(--ink); color: var(--ground); border-color: var(--ink); }
+  button:active:not(:disabled) { opacity: 0.75; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible, select:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .prefs { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 1.25rem; font-size: 0.95rem; color: var(--soft); }
+  .prefs label { display: flex; align-items: center; gap: 0.5rem; }
+  select { font: 600 1rem system-ui, sans-serif; color: var(--ink); background: var(--ground); border: 1px solid var(--rim); border-radius: 8px; min-height: 44px; padding: 0 0.5rem; }
+  @media (prefers-reduced-motion: reduce) { .floor i { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Cleaning Snacks</h1>
+<section class="snacks" id="snacks" aria-label="Cleaning Snacks">
+  <div class="floor" id="s-floor" role="img" aria-label="0 of 4 tiles clean"></div>
+  <p class="tally" id="s-tally">0 of 4 today</p>
+  <div class="now" aria-live="polite">
+    <p class="where" id="s-where">&nbsp;</p>
+    <p class="task" id="s-task">Loading your first snack</p>
+  </div>
+  <div class="buttons">
+    <button type="button" class="done" id="s-done">Done</button>
+    <button type="button" id="s-swap">Swap</button>
+    <button type="button" id="s-undo" disabled>Undo</button>
+  </div>
+  <div class="prefs">
+    <label>Daily goal
+      <select id="s-goal"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select>
+    </label>
+    <label>Longest snack
+      <select id="s-max"><option value="2">2 min</option><option value="5" selected>5 min</option><option value="10">10 min</option></select>
+    </label>
+  </div>
+  <noscript>Turn on JavaScript to get your cleaning snacks.</noscript>
+</section>
+</main>
+<script>
+  const list = (rows) => rows.map(([name, room, min]) => ({ name, room, min }));
+
+  // The name is a task's id in saved progress. Same tasks as the phone widget.
+  const TASKS = list([
+    ['Wipe the counters', 'Kitchen', 2], ['Start the laundry', 'Laundry', 3], ['Swish the toilet', 'Bathroom', 2], ['Pick up the toys', 'Living room', 5],
+    ['Load the dishwasher', 'Kitchen', 5], ['Sort the mail', 'Entryway', 2], ['Make the bed', 'Bedroom', 2], ['Take out the trash', 'Any room', 3],
+    ['Wipe the stovetop', 'Kitchen', 2], ['Wipe the bath sink', 'Bathroom', 2], ['Put shoes away', 'Entryway', 2], ['Fold one load', 'Laundry', 5],
+    ['Empty the dishwasher', 'Kitchen', 5], ['Put clothes away', 'Bedroom', 5], ['Vacuum the rug', 'Living room', 5], ['Swap hand towels', 'Bathroom', 1],
+    ['Toss old leftovers', 'Kitchen', 2], ['Clear the desk', 'Home office', 3], ['Sweep the kitchen', 'Kitchen', 5], ['Wipe the mirror', 'Bathroom', 2],
+    ['Sweep the entry', 'Entryway', 3], ['Clean the sink', 'Kitchen', 2], ['Clear the nightstand', 'Bedroom', 2], ['Wipe door handles', 'Any room', 2],
+    ['Scrub the shower', 'Bathroom', 5], ['Clear the table', 'Kitchen', 2], ['Dust the TV stand', 'Living room', 2], ['Clear the lint trap', 'Laundry', 1],
+    ['Clean the microwave', 'Kitchen', 4], ['Refill the soap', 'Bathroom', 1], ['Wipe light switches', 'Any room', 2], ['Shake the doormat', 'Entryway', 2],
+    ['Vacuum one room', 'Any room', 8], ['Mop the kitchen', 'Kitchen', 10], ['Change the sheets', 'Bedroom', 10], ['Scrub the tub', 'Bathroom', 8],
+    ['Clean the oven door', 'Kitchen', 8], ['Wipe baseboards', 'Any room', 5],
+  ]);
+  const EVENING = 20; // the hour the long one shows up, until it is done or the day ends
+  const LONG = list([
+    ['Reset the kitchen', 'Kitchen', 20], ['Fold the laundry', 'Laundry', 20], ['Scrub the bathroom', 'Bathroom', 20], ['Sort the toys', 'Living room', 15],
+    ['Clear the fridge', 'Kitchen', 20], ['Clear paper piles', 'Home office', 15], ['Mop the floors', 'Any room', 25], ['Sort the closet', 'Bedroom', 25],
+    ['Tidy the pantry', 'Kitchen', 20], ['Declutter the entry', 'Entryway', 15], ['Dust the bedroom', 'Bedroom', 15], ['Wipe the cabinets', 'Kitchen', 15],
+  ]);
+
+  const KEY = 'cleaning-snacks';
+  const $ = (id) => document.getElementById(id);
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  let s = { day: today(), done: [], turn: {}, goal: 4, max: 5 };
+  const load = () => { try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* private mode: progress lasts for this visit */ } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* same */ } };
+
+  // A done or swapped task goes to the end of the line, so nothing repeats until the rest had a turn.
+  const first = (tasks) => tasks.map((t, i) => ({ t, at: s.turn[t.name] ?? i })).sort((a, b) => a.at - b.at)[0].t;
+  const toEnd = (name) => { s.turn[name] = Math.max(TASKS.length, ...Object.values(s.turn)) + 1; };
+  const isEvening = () => new Date().getHours() >= EVENING && !s.done.some((n) => LONG.some((t) => t.name === n));
+  const newDay = () => { if (s.day !== today()) { s.day = today(); s.done = []; save(); } };
+  const current = () => isEvening() ? first(LONG) : first(TASKS.filter((t) => t.min <= s.max));
+  let shown = '';
+  const set = (id, text) => { const el = $(id); if (el.textContent !== text) el.textContent = text; };
+
+  function draw() {
+    newDay();
+    const task = current(), n = s.done.length;
+    shown = task.name;
+    set('s-task', task.name);
+    set('s-where', `${isEvening() ? 'Tonight’s big one · ' : ''}${task.room} · ${task.min} min`);
+    set('s-tally', n >= s.goal ? `${n} today. Goal met!` : `${n} of ${s.goal} today`);
+    const floor = $('s-floor');
+    while (floor.children.length > s.goal) floor.lastChild.remove();
+    while (floor.children.length < s.goal) floor.append(document.createElement('i'));
+    [...floor.children].forEach((el, i) => { el.className = i < n ? 'on' : i === n ? 'next' : ''; });
+    floor.setAttribute('aria-label', `${Math.min(n, s.goal)} of ${s.goal} tiles clean`);
+    $('s-undo').disabled = n === 0;
+    $('s-goal').value = String(s.goal);
+    $('s-max').value = String(s.max);
+  }
+  const act = (fn) => () => { newDay(); fn(); save(); draw(); };
+
+  if (document.getElementById('snacks')) {
+    load();
+    $('s-done').addEventListener('click', act(() => { s.done.push(shown); toEnd(shown); }));
+    $('s-swap').addEventListener('click', act(() => toEnd(shown)));
+    $('s-undo').addEventListener('click', act(() => { const name = s.done.pop(); if (name) s.turn[name] = Math.min(0, ...Object.values(s.turn)) - 1; }));
+    $('s-goal').addEventListener('change', (e) => { const v = +e.target.value; act(() => { s.goal = v; })(); });
+    $('s-max').addEventListener('change', (e) => { const v = +e.target.value; act(() => { s.max = v; })(); });
+    draw();
+    setInterval(draw, 30000); // catches 8pm and midnight on an open page
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); draw(); } });
+  }
+</script>
+</body>
+</html>
